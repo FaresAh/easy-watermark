@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Filigrane – protéger une copie de document</title>
+<meta name="claude:search" content="Outil de filigrane en français : on charge un PDF ou la photo d’une pièce d’identité ou d’un justificatif, on y superpose un texte diagonal répété (destinataire, date), puis on télécharge l’image ou un PDF. Tout se passe dans le navigateur, sans envoi de fichier. Alternative au service Filigrane de l’État, proche d’un générateur de watermark.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#eef1f6;--panel:#fff;--ink:#161c2d;--mute:#5a6378;--line:#d3d9e6;--accent:#000091;--accent-ink:#fff;--field:#f7f8fb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1320;--panel:#181d2e;--ink:#eef0f7;--mute:#9aa3ba;--line:#2c3350;--accent:#8c9bff;--accent-ink:#0b0f24;--field:#10142a}}
+:root[data-theme="dark"]{--bg:#0f1320;--panel:#181d2e;--ink:#eef0f7;--mute:#9aa3ba;--line:#2c3350;--accent:#8c9bff;--accent-ink:#0b0f24;--field:#10142a}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1060px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:1.6rem;line-height:1.2;margin:0 0 6px;font-weight:700}
+.lead{margin:0 0 22px;color:var(--mute);max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+#stage{min-height:320px;display:flex;align-items:center;justify-content:center;background:var(--field);border:2px dashed var(--line);border-radius:8px;overflow:hidden;position:relative}
+#stage.has{border-style:solid;padding:10px}
+#stage.over{border-color:var(--accent)}
+canvas{display:none;max-width:100%;max-height:72vh;height:auto;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+#stage.has canvas{display:block}
+#empty{text-align:center;padding:24px;color:var(--mute);max-width:36ch}
+#stage.has #empty{display:none}
+.pick{display:inline-block;margin-top:10px;padding:10px 16px;border-radius:6px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer}
+.pick:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+label.f{display:block;margin:0 0 14px;font-weight:600;font-size:.92rem}
+label.f small{font-weight:400;color:var(--mute)}
+input[type=text],input[type=date]{display:block;width:100%;margin-top:5px;padding:9px 10px;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px}
+input[type=range]{display:block;width:100%;margin-top:6px;accent-color:var(--accent)}
+:is(input,button,summary):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sw{display:flex;gap:10px;margin:6px 0 16px}
+.sw label{position:relative;cursor:pointer}
+.sw input{position:absolute;opacity:0}
+.sw span{display:block;width:34px;height:34px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line)}
+.sw input:checked+span{box-shadow:0 0 0 3px var(--accent)}
+.sw input:focus-visible+span{outline:3px solid var(--accent);outline-offset:3px}
+.btns{display:grid;gap:8px;margin-top:6px}
+button{font:inherit;font-weight:600;padding:11px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer}
+button.alt{background:transparent;color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}.chk{display:flex;gap:8px;align-items:flex-start;margin:0 0 14px;font-weight:600;font-size:.92rem;cursor:pointer}.chk input{margin-top:3px;accent-color:var(--accent)}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 14px;font-weight:600;font-size:.92rem}#pager[hidden]{display:none}#pager button{padding:6px 12px}#msg{min-height:1.4em;margin:10px 0 0;font-size:.9rem;color:var(--mute)}
+.priv{margin:16px 0 0;font-size:.85rem;color:var(--mute)}
+@media (max-width:820px){.grid{grid-template-columns:1fr}#stage{min-height:220px}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><h1 data-i="h1">Ajouter un filigrane à une copie de document</h1><select id="lang" aria-label="Language / Langue"><option value="fr">Français</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="ar">العربية</option></select></div>
+<p class="lead" data-i="lead">Chargez la photo de votre pièce d’identité ou de votre justificatif, indiquez à qui elle est destinée, puis téléchargez la version protégée.</p>
+<div class="grid">
+  <div id="stage">
+    <div id="empty">
+      <strong data-i="drop">Déposez une image ici</strong><br>
+      <span data-i="fmt">PDF, JPG, PNG ou WebP.</span><br>
+      <label class="pick"><span data-i="pick">Choisir un fichier</span><input id="file" type="file" accept="application/pdf,.pdf,image/*"></label>
+    </div>
+    <canvas id="cv" role="img" data-ia="cv" aria-label="Aperçu du document avec filigrane"></canvas>
+  </div>
+  <div class="panel">
+    <label class="f"><span data-i="motif">Destinataire ou motif</span> <small data-i="opt">(facultatif)</small>
+      <input id="motif" type="text" placeholder="ex. dossier de location" maxlength="60" autocomplete="off"></label>
+    <label class="f"><span data-i="date">Date</span>
+      <input id="date" type="date"></label>
+    <label class="f"><span data-i="size">Taille du texte</span>
+      <input id="size" type="range" min="2" max="9" step="0.5" value="5"></label>
+    <label class="f"><span data-i="gap">Espacement</span>
+      <input id="gap" type="range" min="0.3" max="3" step="0.1" value="0.7"></label>
+    <label class="f"><span data-i="angle">Inclinaison</span>
+      <input id="angle" type="range" min="-60" max="0" step="1" value="-30"></label>
+    <label class="f"><span data-i="op">Opacité</span>
+      <input id="op" type="range" min="20" max="95" step="1" value="75"></label>
+    <label class="chk"><input id="strong" type="checkbox" checked><span data-i="strong">Protection renforcée</span></label>
+    <div class="f" style="margin:0;font-weight:600;font-size:.92rem" data-i="color">Couleur</div>
+    <div class="sw" role="radiogroup" data-ia="color" aria-label="Couleur du filigrane">
+      <label><input type="radio" name="c" value="#d1001f" data-ia="red" aria-label="Rouge" checked><span style="background:#d1001f"></span></label>
+      <label><input type="radio" name="c" value="#6b7280" data-ia="gray" aria-label="Gris"><span style="background:#6b7280"></span></label>
+      <label><input type="radio" name="c" value="#1d3fd1" data-ia="blue" aria-label="Bleu"><span style="background:#1d3fd1"></span></label>
+      <label><input type="radio" name="c" value="#000000" data-ia="black" aria-label="Noir"><span style="background:#000"></span></label>
+    </div>
+    <div id="pager" hidden><button id="prev" class="alt" data-i="prev">Précédente</button><span id="pg" aria-live="polite"></span><button id="next" class="alt" data-i="next">Suivante</button></div>
+    <div class="btns">
+      <button id="dlJpg" data-i="jpg" disabled>Télécharger la page en JPG</button>
+      <button id="dlPdf" class="alt" data-i="pdf" disabled>Télécharger tout en PDF</button>
+      <button id="again" class="alt" data-i="again" disabled>Changer de document</button>
+    </div>
+    <p id="msg" role="status"></p>
+    <p class="priv" data-i="priv">Votre fichier reste sur votre appareil : rien n’est envoyé à un serveur.</p>
+  </div>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $=id=>document.getElementById(id);
+const T={
+fr:{doc:'Filigrane – protéger une copie de document',h1:'Ajouter un filigrane à une copie de document',lead:'Chargez votre pièce d’identité ou votre justificatif, indiquez à qui il est destiné, puis téléchargez la version protégée.',drop:'Déposez un fichier ici',fmt:'PDF, JPG, PNG ou WebP.',pick:'Choisir un fichier',motif:'Destinataire ou motif',opt:'(facultatif)',ph:'ex. dossier de location',date:'Date',size:'Taille du texte',gap:'Espacement',angle:'Inclinaison',op:'Opacité',color:'Couleur',strong:'Protection renforcée (motif irrégulier + 2e couche)',red:'Rouge',gray:'Gris',blue:'Bleu',black:'Noir',jpg:'Télécharger la page en JPG',pdf:'Télécharger tout en PDF',again:'Changer de document',prev:'Précédente',next:'Suivante',pg:'Page {a} sur {b}',priv:'Votre fichier reste sur votre appareil : rien n’est envoyé à un serveur.',cv:'Aperçu du document avec filigrane',bad:'Format non pris en charge. Utilisez un PDF, un JPG, un PNG ou un WebP.',reading:'Lecture du document…',pdfErr:'Impossible de lire ce PDF. Il est peut-être protégé par un mot de passe ou endommagé.',imgErr:'Impossible de lire cette image. Essayez un autre format (JPG ou PNG).',cut:'Seules les 20 premières pages sont traitées.',makePdf:'Préparation du PDF…',done:'Fichier prêt. Vérifiez qu’il est bien lisible avant de l’envoyer.',declined:'Téléchargement annulé.',failed:'Le téléchargement a échoué. Réessayez.',lab:'Copie réservée à {m}',defm:'un usage unique'},
+en:{doc:'Watermark – protect a copy of a document',h1:'Add a watermark to a copy of a document',lead:'Upload your ID or supporting document, say who it is for, then download the protected version.',drop:'Drop a file here',fmt:'PDF, JPG, PNG or WebP.',pick:'Choose a file',motif:'Recipient or purpose',opt:'(optional)',ph:'e.g. rental application',date:'Date',size:'Text size',gap:'Spacing',angle:'Angle',op:'Opacity',color:'Color',strong:'Stronger protection (irregular pattern + second layer)',red:'Red',gray:'Gray',blue:'Blue',black:'Black',jpg:'Download this page as JPG',pdf:'Download all as PDF',again:'Choose another document',prev:'Previous',next:'Next',pg:'Page {a} of {b}',priv:'Your file stays on your device: nothing is sent to a server.',cv:'Preview of the document with watermark',bad:'Unsupported format. Use a PDF, JPG, PNG or WebP file.',reading:'Reading the document…',pdfErr:'Could not read this PDF. It may be password-protected or damaged.',imgErr:'Could not read this image. Try another format (JPG or PNG).',cut:'Only the first 20 pages are processed.',makePdf:'Preparing the PDF…',done:'File ready. Check that it is legible before sending it.',declined:'Download cancelled.',failed:'Download failed. Please try again.',lab:'Copy for {m} only',defm:'one-time use'},
+es:{doc:'Marca de agua – proteger una copia de un documento',h1:'Añadir una marca de agua a una copia de un documento',lead:'Cargue su documento de identidad o justificante, indique a quién va dirigido y descargue la versión protegida.',drop:'Suelte un archivo aquí',fmt:'PDF, JPG, PNG o WebP.',pick:'Elegir un archivo',motif:'Destinatario o motivo',opt:'(opcional)',ph:'p. ej. solicitud de alquiler',date:'Fecha',size:'Tamaño del texto',gap:'Espaciado',angle:'Inclinación',op:'Opacidad',color:'Color',strong:'Protección reforzada (patrón irregular + segunda capa)',red:'Rojo',gray:'Gris',blue:'Azul',black:'Negro',jpg:'Descargar esta página en JPG',pdf:'Descargar todo en PDF',again:'Cambiar de documento',prev:'Anterior',next:'Siguiente',pg:'Página {a} de {b}',priv:'Su archivo permanece en su dispositivo: no se envía nada a ningún servidor.',cv:'Vista previa del documento con marca de agua',bad:'Formato no admitido. Use un PDF, JPG, PNG o WebP.',reading:'Leyendo el documento…',pdfErr:'No se puede leer este PDF. Puede estar protegido con contraseña o dañado.',imgErr:'No se puede leer esta imagen. Pruebe con otro formato (JPG o PNG).',cut:'Solo se procesan las 20 primeras páginas.',makePdf:'Preparando el PDF…',done:'Archivo listo. Compruebe que se lee bien antes de enviarlo.',declined:'Descarga cancelada.',failed:'La descarga ha fallado. Inténtelo de nuevo.',lab:'Copia para {m} únicamente',defm:'un solo uso'},
+de:{doc:'Wasserzeichen – Kopie eines Dokuments schützen',h1:'Wasserzeichen auf eine Dokumentkopie setzen',lead:'Laden Sie Ihren Ausweis oder Nachweis hoch, geben Sie den Empfänger an und laden Sie die geschützte Version herunter.',drop:'Datei hier ablegen',fmt:'PDF, JPG, PNG oder WebP.',pick:'Datei auswählen',motif:'Empfänger oder Zweck',opt:'(optional)',ph:'z. B. Mietbewerbung',date:'Datum',size:'Textgröße',gap:'Abstand',angle:'Neigung',op:'Deckkraft',color:'Farbe',strong:'Verstärkter Schutz (unregelmäßiges Muster + zweite Ebene)',red:'Rot',gray:'Grau',blue:'Blau',black:'Schwarz',jpg:'Diese Seite als JPG herunterladen',pdf:'Alles als PDF herunterladen',again:'Anderes Dokument wählen',prev:'Zurück',next:'Weiter',pg:'Seite {a} von {b}',priv:'Ihre Datei bleibt auf Ihrem Gerät: Es wird nichts an einen Server gesendet.',cv:'Vorschau des Dokuments mit Wasserzeichen',bad:'Format wird nicht unterstützt. Verwenden Sie PDF, JPG, PNG oder WebP.',reading:'Dokument wird gelesen…',pdfErr:'Dieses PDF kann nicht gelesen werden. Es ist möglicherweise passwortgeschützt oder beschädigt.',imgErr:'Dieses Bild kann nicht gelesen werden. Versuchen Sie ein anderes Format (JPG oder PNG).',cut:'Nur die ersten 20 Seiten werden verarbeitet.',makePdf:'PDF wird erstellt…',done:'Datei bereit. Prüfen Sie die Lesbarkeit, bevor Sie sie senden.',declined:'Download abgebrochen.',failed:'Download fehlgeschlagen. Bitte erneut versuchen.',lab:'Kopie nur für {m}',defm:'die einmalige Verwendung'},
+ar:{doc:'علامة مائية – حماية نسخة من مستند',h1:'إضافة علامة مائية إلى نسخة من مستند',lead:'حمّل بطاقة هويتك أو مستندك الداعم، وحدّد الجهة المستلمة، ثم نزّل النسخة المحمية.',drop:'أفلت ملفًا هنا',fmt:'PDF أو JPG أو PNG أو WebP.',pick:'اختيار ملف',motif:'الجهة المستلمة أو الغرض',opt:'(اختياري)',ph:'مثال: طلب إيجار',date:'التاريخ',size:'حجم النص',gap:'التباعد',angle:'الميل',op:'العتامة',color:'اللون',strong:'حماية معززة (نمط غير منتظم + طبقة ثانية)',red:'أحمر',gray:'رمادي',blue:'أزرق',black:'أسود',jpg:'تنزيل هذه الصفحة بصيغة JPG',pdf:'تنزيل الكل بصيغة PDF',again:'تغيير المستند',prev:'السابقة',next:'التالية',pg:'الصفحة {a} من {b}',priv:'يبقى ملفك على جهازك: لا يُرسل أي شيء إلى خادم.',cv:'معاينة المستند مع العلامة المائية',bad:'صيغة غير مدعومة. استخدم PDF أو JPG أو PNG أو WebP.',reading:'جارٍ قراءة المستند…',pdfErr:'تعذّرت قراءة هذا الملف. قد يكون محميًا بكلمة مرور أو تالفًا.',imgErr:'تعذّرت قراءة هذه الصورة. جرّب صيغة أخرى (JPG أو PNG).',cut:'تتم معالجة أول 20 صفحة فقط.',makePdf:'جارٍ إعداد ملف PDF…',done:'الملف جاهز. تأكد من وضوحه قبل إرساله.',declined:'أُلغي التنزيل.',failed:'فشل التنزيل. أعد المحاولة.',lab:'نسخة مخصصة لـ {m} فقط',defm:'استخدام لمرة واحدة'}
+};
+let L='en';
+const t=k=>(T[L]&&T[L][k])||T.en[k];
+function applyLang(l){
+  L=T[l]?l:'en';
+  document.documentElement.lang=L;
+  document.documentElement.dir=L==='ar'?'rtl':'ltr';
+  document.title=t('doc');
+  document.querySelectorAll('[data-i]').forEach(e=>{e.textContent=t(e.dataset.i)});
+  document.querySelectorAll('[data-ia]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.ia)));
+  $('motif').placeholder=t('ph');
+  $('lang').value=L;
+  try{localStorage.setItem('lang',L)}catch(e){}
+  if(pages.length)render();
+}
+
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+let pages=[],cur=0,cut=false,base='document',raf=0;
+$('date').value=new Date().toISOString().slice(0,10);
+
+function label(){
+  const m=$('motif').value.trim(),d=$('date').value;
+  const ds=d?new Date(d+'T12:00:00').toLocaleDateString(L):'';
+  return t('lab').replace('{m}',m||t('defm'))+(ds?' – '+ds:'');
+}
+function nav(){
+  $('pager').hidden=pages.length<2;
+  $('pg').textContent=t('pg').replace('{a}',cur+1).replace('{b}',pages.length);
+  $('prev').disabled=cur===0;$('next').disabled=cur===pages.length-1;
+}
+$('prev').addEventListener('click',()=>{cur--;render()});
+$('next').addEventListener('click',()=>{cur++;render()});
+function render(){
+  if(!pages.length)return;
+  draw(cv,ctx,pages[cur],cur);nav();
+}
+async function readImg(f){
+  try{return await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){return await createImageBitmap(f)}
+}
+async function readPdf(f){
+  if(!window.pdfjsLib)throw new Error('pdfjs');
+  pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER;
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+  const n=Math.min(doc.numPages,20),out=[];
+  cut=doc.numPages>n;
+  for(let i=1;i<=n;i++){
+    const pg=await doc.getPage(i),v0=pg.getViewport({scale:1});
+    const v=pg.getViewport({scale:1800/Math.max(v0.width,v0.height)});
+    const c=document.createElement('canvas');
+    c.width=Math.round(v.width);c.height=Math.round(v.height);
+    await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+    out.push(c);
+  }
+  return out;
+}
+let seed=1;
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function draw(cv,ctx,src,k=0){
+  const s=Math.min(1,2400/Math.max(src.width,src.height));
+  const W=Math.round(src.width*s),H=Math.round(src.height*s);
+  cv.width=W;cv.height=H;
+  ctx.drawImage(src,0,0,W,H);
+  const strong=$('strong').checked,col=document.querySelector('input[name=c]:checked').value;
+  const rnd=mulberry(seed+k*7919),base=parseFloat($('size').value)/100*W,gap=parseFloat($('gap').value);
+  const layer=(text,fs,color,alpha,ang,jit)=>{
+    ctx.save();
+    ctx.font='600 '+fs+'px "Public Sans",system-ui,sans-serif';
+    ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+    const tw=ctx.measureText(text).width,gx=tw+fs*gap*2,gy=fs*(1.4+gap*1.4);
+    ctx.translate(W/2,H/2);ctx.rotate(ang*Math.PI/180);
+    const R=Math.hypot(W,H)/2;let row=0;
+    for(let y=-R;y<=R;y+=gy,row++){
+      for(let x=-R-(row%2?gx/2:0);x<=R+gx;x+=gx){
+        if(!jit){ctx.globalAlpha=alpha;ctx.fillText(text,x,y);continue}
+        ctx.save();
+        ctx.translate(x+(rnd()-.5)*fs*1.2,y+(rnd()-.5)*fs*.6);
+        ctx.rotate((rnd()-.5)*0.1);
+        ctx.globalAlpha=Math.min(1,alpha*(0.8+rnd()*0.35));
+        ctx.fillText(text,0,0);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  };
+  const ang=parseFloat($('angle').value),op=$('op').value/100;
+  layer(label(),base,col,op,ang,strong);
+  if(strong){
+    const m=$('motif').value.trim(),d=$('date').value;
+    const ds=d?new Date(d+'T12:00:00').toLocaleDateString(L):'';
+    layer([m,ds].filter(Boolean).join(' – ')||label(),base*0.7,col==='#000000'?'#d1001f':'#000000',op*0.6,ang+55,true);
+  }
+}
+function queue(){cancelAnimationFrame(raf);raf=requestAnimationFrame(render)}
+['motif','date','size','gap','angle','op','strong'].forEach(i=>$(i).addEventListener('input',queue));
+document.querySelectorAll('input[name=c]').forEach(r=>r.addEventListener('change',queue));
+
+function say(t){$('msg').textContent=t}
+async function load(f){
+  if(!f)return;
+  const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+  if(!isPdf&&!f.type.startsWith('image/')){say(t('bad'));return}
+  say(t('reading'));
+  let list;
+  try{list=isPdf?await readPdf(f):[await readImg(f)]}
+  catch(e){say(t(isPdf?'pdfErr':'imgErr'));return}
+  pages=list;cur=0;seed=Math.random()*1e9|0;
+  base=f.name.replace(/\.[^.]+$/,'')||'document';
+  stage.classList.add('has');
+  ['dlJpg','dlPdf','again'].forEach(i=>$(i).disabled=false);
+  say(cut?t('cut'):'');
+  try{await document.fonts.load('600 20px "Public Sans"')}catch(e){}
+  render();
+}
+$('file').addEventListener('change',e=>load(e.target.files[0]));
+['dragenter','dragover'].forEach(n=>stage.addEventListener(n,e=>{e.preventDefault();stage.classList.add('over')}));
+['dragleave','drop'].forEach(n=>stage.addEventListener(n,e=>{e.preventDefault();stage.classList.remove('over')}));
+stage.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+$('again').addEventListener('click',()=>{
+  pages=[];$('pager').hidden=true;stage.classList.remove('has');$('file').value='';
+  ['dlJpg','dlPdf','again'].forEach(i=>$(i).disabled=true);say('');
+});
+
+const toJpeg=()=>new Promise(r=>cv.toBlob(r,'image/jpeg',0.92));
+
+function makePdf(jpg,w,h){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length};
+  const obj=(n,body)=>{offs[n]=len;push(n+' 0 obj\n'+body+'\nendobj\n')};
+  const PW=595,PH=Math.round(PW*h/w);
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+  offs[4]=len;
+  push('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>\nstream\n');
+  push(jpg);push('\nendstream\nendobj\n');
+  const c='q '+PW+' 0 0 '+PH+' 0 0 cm /Im0 Do Q';
+  obj(5,'<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream');
+  const x=len;
+  push('xref\n0 6\n0000000000 65535 f \n');
+  for(let i=1;i<=5;i++)push(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  push('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+
+function makePdfN(imgs){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=b=>{const u=typeof b==='string'?enc.encode(b):b;parts.push(u);len+=u.length};
+  const obj=(n,body)=>{offs[n]=len;push(n+' 0 obj\n'+body+'\nendobj\n')};
+  const N=imgs.length,PW=595;
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids ['+imgs.map((_,i)=>(3+3*i)+' 0 R').join(' ')+'] /Count '+N+' >>');
+  imgs.forEach((m,i)=>{
+    const p=3+3*i,PH=Math.round(PW*m.h/m.w);
+    obj(p,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /XObject << /Im0 '+(p+1)+' 0 R >> >> /Contents '+(p+2)+' 0 R >>');
+    offs[p+1]=len;
+    push((p+1)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+m.w+' /Height '+m.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+m.jpg.length+' >>\nstream\n');
+    push(m.jpg);push('\nendstream\nendobj\n');
+    const c='q '+PW+' 0 0 '+PH+' 0 0 cm /Im0 Do Q';
+    obj(p+2,'<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream');
+  });
+  const T=3+3*N,x=len;
+  push('xref\n0 '+T+'\n0000000000 65535 f \n');
+  for(let i=1;i<T;i++)push(String(offs[i]).padStart(10,'0')+' 00000 n \n');
+  push('trailer\n<< /Size '+T+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'});
+}
+
+async function save(kind){
+  if(!pages.length)return;
+  render();
+  const dl={save:async({filename,data})=>{
+    const u=URL.createObjectURL(data),a=document.createElement('a');
+    a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),4000);
+  }};
+  try{
+    const jpg=await toJpeg();
+    if(kind==='jpg'){await dl.save({filename:base+'-filigrane.jpg',data:jpg})}
+    else{
+      say(t('makePdf'));
+      const imgs=[];
+      for(let k=0;k<pages.length;k++){const p=pages[k];
+        const c=document.createElement('canvas');
+        draw(c,c.getContext('2d'),p,k);
+        const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
+        imgs.push({jpg:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height});
+      }
+      await dl.save({filename:base+'-filigrane.pdf',data:makePdfN(imgs)});
+    }
+    say(t('done'));
+  }catch(e){
+    if(e&&e.code==='declined')say(t('declined'));
+    else say(t('failed'));
+  }
+}
+$('dlJpg').addEventListener('click',()=>save('jpg'));
+$('dlPdf').addEventListener('click',()=>save('pdf'));
+$('lang').addEventListener('change',e=>applyLang(e.target.value));
+let saved=null;try{saved=localStorage.getItem('lang')}catch(e){}
+applyLang(saved||(navigator.language||'en').slice(0,2).toLowerCase());
+</script>
+</body>
+</html>
